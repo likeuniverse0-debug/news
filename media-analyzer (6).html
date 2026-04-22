@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>媒体报道智能分析工具</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root {
+  --ink:    #0f172a;
+  --ink2:   #334155;
+  --ink3:   #64748b;
+  --ink4:   #94a3b8;
+  --paper:  #f8f7f4;
+  --white:  #ffffff;
+  --border: #e4e2dc;
+  --border2:#c9c6be;
+  --gold:   #b45309;
+  --gold-bg:#fef3c7;
+  --blue:   #1d4ed8;
+  --blue-bg:#eff6ff;
+  --green:  #166534;
+  --green-bg:#f0fdf4;
+  --purple: #6b21a8;
+  --purple-bg:#faf5ff;
+  --accent: #c2410c;
+  --red-bg: #fff7ed;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+
+body {
+  font-family: 'Plus Jakarta Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--paper);
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(194,65,12,0.04) 0%, transparent 60%),
+    radial-gradient(circle at 80% 100%, rgba(29,78,216,0.04) 0%, transparent 60%);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+/* ─── API KEY BANNER ─────────────────────────────── */
+.apikey-banner {
+  background: #fefce8;
+  border-bottom: 1px solid #fde047;
+}
+.apikey-inner {
+  max-width: 1480px; margin: 0 auto;
+  padding: 10px 24px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.apikey-icon { font-size: 16px; flex-shrink: 0; }
+.apikey-text { flex: 1; min-width: 200px; font-size: 12.5px; color: #78350f; }
+.apikey-text strong { font-weight: 700; margin-right: 6px; color: #92400e; }
+.apikey-input-wrap {
+  display: flex; align-items: center; gap: 0;
+  border: 1.5px solid #fcd34d; border-radius: 7px;
+  overflow: hidden; background: white; flex-shrink: 0;
+}
+#apiKeyInput {
+  width: 280px; padding: 6px 10px;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px;
+  border: none; outline: none; background: transparent; color: #1c1917;
+}
+.apikey-toggle {
+  padding: 0 10px; background: #fef9c3; border: none; border-left: 1px solid #fcd34d;
+  cursor: pointer; font-size: 14px; height: 100%;
+}
+.apikey-toggle:hover { background: #fef08a; }
+.apikey-dismiss {
+  background: none; border: none; cursor: pointer;
+  color: #a16207; font-size: 14px; padding: 4px 6px; flex-shrink: 0;
+}
+.apikey-dismiss:hover { color: #92400e; }
+.apikey-status {
+  font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 600;
+}
+.apikey-ok  { background: #dcfce7; color: #166534; }
+.apikey-err { background: #fee2e2; color: #991b1b; }
+
+/* ─── HEADER ─────────────────────────────────────── */
+.app-header {
+  background: var(--ink);
+  background-image: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #1a2744 100%);
+  color: white;
+  padding: 0 32px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.25);
+}
+.header-logo {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 1px;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.header-logo .dot-red {
+  width: 8px; height: 8px;
+  background: #ef4444;
+  border-radius: 50%;
+  display: inline-block;
+}
+.header-sep { color: rgba(255,255,255,0.2); margin: 0 4px; }
+.header-sub { font-size: 12px; color: rgba(255,255,255,0.5); font-weight: 400; }
+.header-spacer { flex: 1; }
+.header-badge {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.6);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ─── MAIN LAYOUT ────────────────────────────────── */
+.main { max-width: 1480px; margin: 0 auto; padding: 24px 24px 48px; }
+
+/* ─── PANELS ─────────────────────────────────────── */
+.panel {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+.panel-head {
+  padding: 12px 18px;
+  background: #fcfbf9;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.panel-head .ph-icon { font-size: 14px; }
+.panel-body { padding: 18px; }
+
+/* ─── TEXTAREA ───────────────────────────────────── */
+.url-box {
+  width: 100%;
+  min-height: 150px;
+  padding: 12px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--ink2);
+  background: #fafaf8;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  resize: vertical;
+  transition: border-color .2s, box-shadow .2s;
+}
+.url-box:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: white;
+  box-shadow: 0 0 0 3px rgba(194,65,12,0.08);
+}
+.url-box::placeholder { color: var(--ink4); }
+
+/* ─── TOOLBAR ────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all .15s;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+
+.btn-primary {
+  background: var(--ink);
+  color: white;
+}
+.btn-primary:hover:not(:disabled) { background: #1e293b; }
+
+.btn-export {
+  background: var(--accent);
+  color: white;
+}
+.btn-export:hover:not(:disabled) { background: #9a3412; }
+
+.btn-ghost {
+  background: white;
+  color: var(--ink2);
+  border: 1.5px solid var(--border);
+}
+.btn-ghost:hover:not(:disabled) { border-color: var(--border2); background: #fafaf8; }
+
+.url-count-chip {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink3);
+  background: #f1f0ec;
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+}
+
+/* ─── PROGRESS ───────────────────────────────────── */
+.prog-wrap { margin-top: 14px; }
+.prog-track {
+  height: 5px;
+  background: #f1f0ec;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent) 0%, #d97706 100%);
+  border-radius: 3px;
+  transition: width .5s cubic-bezier(.4,0,.2,1);
+}
+.prog-label {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--ink3);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ─── LOG TERMINAL ───────────────────────────────── */
+.terminal {
+  background: #0f172a;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  line-height: 1.8;
+  height: 120px;
+  overflow-y: auto;
+  color: #64748b;
+}
+.terminal::-webkit-scrollbar { width: 4px; }
+.terminal::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+.tl-info    { color: #60a5fa; }
+.tl-success { color: #34d399; }
+.tl-error   { color: #f87171; }
+.tl-warn    { color: #fbbf24; }
+.tl-muted   { color: #475569; }
+
+/* ─── STATS BAR ──────────────────────────────────── */
+.stats-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.s-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1.5px solid transparent;
+}
+.s-total    { background: #f1f0ec; color: var(--ink2); border-color: var(--border); }
+.s-national { background: var(--red-bg);    color: var(--accent);  border-color: #fed7aa; }
+.s-prov     { background: var(--blue-bg);   color: var(--blue);    border-color: #bfdbfe; }
+.s-school   { background: var(--green-bg);  color: var(--green);   border-color: #bbf7d0; }
+.s-college  { background: var(--purple-bg); color: var(--purple);  border-color: #e9d5ff; }
+
+/* ─── RESULTS TABLE ──────────────────────────────── */
+.tbl-wrap { overflow-x: auto; border-radius: 8px; border: 1.5px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+thead th {
+  padding: 9px 12px;
+  background: #f8f7f4;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink3);
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  border-bottom: 1.5px solid var(--border);
+  white-space: nowrap;
+  position: sticky; top: 0;
+}
+tbody tr {
+  border-bottom: 1px solid #f1f0ec;
+  transition: background .1s;
+}
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: #fafaf8; }
+td { padding: 9px 12px; vertical-align: middle; }
+.td-num { text-align: center; color: var(--ink4); font-size: 11px; width: 42px; font-family: 'JetBrains Mono', monospace; }
+.td-media { font-weight: 600; white-space: nowrap; }
+.td-title { max-width: 310px; }
+.td-title a { color: var(--blue); text-decoration: none; line-height: 1.5; display: block; }
+.td-title a:hover { text-decoration: underline; color: var(--accent); }
+.td-url-text { font-size: 11px; color: var(--ink4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: block; font-family: 'JetBrains Mono', monospace; }
+.td-shot { width: 108px; }
+
+/* Level badges */
+.lv {
+  display: inline-flex; align-items: center;
+  padding: 2px 9px; border-radius: 5px;
+  font-size: 11.5px; font-weight: 600;
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+}
+.lv-国家级 { background: var(--red-bg);    color: var(--accent);  border-color: #fcd9bd; }
+.lv-省市级 { background: var(--blue-bg);   color: var(--blue);    border-color: #bfdbfe; }
+.lv-校级   { background: var(--green-bg);  color: var(--green);   border-color: #bbf7d0; }
+.lv-院级   { background: var(--purple-bg); color: var(--purple);  border-color: #e9d5ff; }
+
+/* Row status */
+.row-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink3); white-space: nowrap; }
+.dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.d-wait    { background: var(--border2); }
+.d-work    { background: #f59e0b; animation: blink 1s infinite; }
+.d-done    { background: #22c55e; }
+.d-error   { background: #ef4444; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+/* Screenshot thumb */
+.thumb { width: 100px; height: 62px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); display: block; background: #f1f0ec; }
+.thumb-ph {
+  width: 100px; height: 62px;
+  border-radius: 5px; border: 1px dashed var(--border);
+  background: #fafaf8; display: flex; align-items: center; justify-content: center;
+  color: var(--ink4); font-size: 10px; text-align: center; line-height: 1.4;
+}
+
+/* Editable cells */
+.editable {
+  display: inline-block; min-width: 40px; min-height: 18px;
+  border-radius: 4px; padding: 2px 5px;
+  outline: none; cursor: text; line-height: 1.5;
+  transition: background .15s, box-shadow .15s;
+}
+.editable:hover { background: #f1f0ec; }
+.editable:focus { background: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.editable.empty { color: var(--ink4); font-style: italic; }
+.retry-btn {
+  display: inline-flex; align-items: center; gap: 3px;
+  margin-left: 6px; padding: 2px 7px; border-radius: 4px;
+  font-size: 10.5px; font-weight: 600; cursor: pointer;
+  background: #f1f0ec; border: 1px solid var(--border);
+  color: var(--ink3); transition: all .15s; white-space: nowrap;
+}
+.retry-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+.retry-btn:disabled { opacity:.4; cursor:not-allowed; }
+
+/* Spinner */
+.spin {
+  display: inline-block; width: 13px; height: 13px;
+  border: 2px solid rgba(255,255,255,0.25);
+  border-top-color: rgba(255,255,255,0.9);
+  border-radius: 50%;
+  animation: rotate .6s linear infinite; flex-shrink: 0;
+}
+.spin-dark {
+  border-color: rgba(0,0,0,0.1);
+  border-top-color: var(--ink2);
+}
+@keyframes rotate { to{ transform: rotate(360deg); } }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="header-logo">
+    <span class="dot-red"></span>
+    媒体报道分析工具
+  </div>
+  <span class="header-sep">|</span>
+  <span class="header-sub">批量识别级别 · 提取信息 · 导出 Excel + 截图包</span>
+  <div class="header-spacer"></div>
+  <div class="header-badge">AI Powered</div>
+</header>
+
+<!-- MAIN -->
+<div id="apiKeyBanner" class="apikey-banner">
+  <div class="apikey-inner">
+    <span class="apikey-icon">🔑</span>
+    <div class="apikey-text">
+      <strong>独立运行模式</strong>
+      <span>在 Claude.ai 内使用无需填写；下载后本地运行请填入你的 Anthropic API Key</span>
+    </div>
+    <div class="apikey-input-wrap">
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-…"
+        oninput="saveApiKey(this.value)"
+        autocomplete="off" spellcheck="false">
+      <button class="apikey-toggle" onclick="toggleKeyVisibility()" title="显示/隐藏">👁</button>
+    </div>
+    <button class="apikey-dismiss" onclick="dismissBanner()" title="收起">✕</button>
+  </div>
+</div>
+<div class="main">
+
+  <!-- Input Panel -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="ph-icon">🔗</span> 批量输入新闻链接
+    </div>
+    <div class="panel-body">
+      <textarea id="urlInput" class="url-box"
+        placeholder="每行粘贴一个新闻链接（支持今日头条、微信公众号、中国青年报、湖北日报等）&#10;&#10;示例：&#10;https://www.toutiao.com/article/7258143644387934779/&#10;https://mp.weixin.qq.com/s/MO4TdRGL52R8DQx9SQdw0g&#10;https://ugc-s.cyol.com/share/mp/articles/2023-07/25/content_Z0MPU3JYq.html&#10;http://youth.ccnu.edu.cn/info/1006/60791.htm"></textarea>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="processBtn" onclick="processUrls()">
+          🔍 开始分析
+        </button>
+        <button class="btn btn-export" id="exportBtn" onclick="exportData()" disabled>
+          📦 导出 Excel + 截图包
+        </button>
+        <button class="btn btn-ghost" onclick="loadDemo()">📋 加载示例链接</button>
+        <button class="btn btn-ghost" onclick="clearAll()">🗑 清空</button>
+        <span class="url-count-chip" id="urlCount">请输入链接</span>
+      </div>
+      <div id="progSection" class="prog-wrap hidden">
+        <div class="prog-track">
+          <div class="prog-fill" id="progFill" style="width:0%"></div>
+        </div>
+        <div class="prog-label" id="progLabel">准备中...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log Panel -->
+  <div class="panel hidden" id="logPanel">
+    <div class="panel-head">
+      <span class="ph-icon">📟</span> 处理日志
+    </div>
+    <div class="panel-body">
+      <div class="terminal" id="terminal"></div>
+    </div>
+  </div>
+
+  <!-- Results Panel -->
+  <div class="panel hidden" id="resultsPanel">
+    <div class="panel-head">
+      <span class="ph-icon">📊</span> 分析结果
+    </div>
+    <div class="panel-body">
+      <div class="stats-row" id="statsRow"></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="text-align:center">#</th>
+              <th>媒体级别</th>
+              <th>媒体名称</th>
+              <th>报道标题</th>
+              <th>链接地址</th>
+              <th>截图预览</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let results   = [];
+let processing = false;
+
+// ─── API KEY 管理 ─────────────────────────────
+let _apiKey = '';
+
+function saveApiKey(val) {
+  _apiKey = val.trim();
+  // 尝试存入 sessionStorage（本地运行时有效）
+  try { sessionStorage.setItem('anthropic_key', _apiKey); } catch {}
+  updateKeyStatus();
+}
+
+function loadApiKey() {
+  try {
+    const stored = sessionStorage.getItem('anthropic_key');
+    if (stored) { _apiKey = stored; const el = $('apiKeyInput'); if (el) el.value = stored; }
+  } catch {}
+}
+
+function getApiKey() {
+  return _apiKey || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('anthropic_key') || '' : '');
+}
+
+function updateKeyStatus() {
+  const el = $('apiKeyInput');
+  if (!el) return;
+  const wrap = el.parentElement;
+  if (_apiKey && _apiKey.startsWith('sk-ant')) {
+    wrap.style.borderColor = '#86efac';
+  } else if (_apiKey) {
+    wrap.style.borderColor = '#fca5a5';
+  } else {
+    wrap.style.borderColor = '#fcd34d';
+  }
+}
+
+function toggleKeyVisibility() {
+  const el = $('apiKeyInput');
+  if (el) el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function dismissBanner() {
+  const b = $('apiKeyBanner');
+  if (b) b.style.display = 'none';
+}
+
+// 页面加载时尝试恢复 key
+window.addEventListener('load', loadApiKey);
+
+const DEMO = [
+  'https://www.toutiao.com/article/7258143644387934779/',
+  'https://www.toutiao.com/article/7258145549516702266/',
+  'https://ugc-s.cyol.com/share/mp/articles/2023-07/25/content_Z0MPU3JYq.html',
+  'https://mp.weixin.qq.com/s/MO4TdRGL52R8DQx9SQdw0g',
+  'https://mp.weixin.qq.com/s/t0MACYXtBQ2JJkJQgLU5JQ',
+  'https://mp.weixin.qq.com/s/hJaw9chUhg9SFSDvWI_sOA',
+  'https://mp.weixin.qq.com/s/2OrEQPozZLdA4wkMyzCbXg',
+  'https://mp.weixin.qq.com/s/19IkYOAjN17_1fge5KD_cg',
+  'https://news.hubeidaily.net/hubeidailyshare/#/news_detail?contentType=5&contentId=1686407&cId=0&tencentShare=1',
+  'http://youth.ccnu.edu.cn/info/1006/60791.htm',
+  'http://youth.ccnu.edu.cn/info/1006/60642.htm',
+  'http://youth.ccnu.edu.cn/info/1006/60608.htm',
+  'http://youth.ccnu.edu.cn/info/1006/60556.htm',
+  'http://youth.ccnu.edu.cn/info/1006/60477.htm',
+  'http://youth.ccnu.edu.cn/info/1006/60465.htm',
+  'http://youth.ccnu.edu.cn/info/1006/60424.htm',
+  'http://youth.ccnu.edu.cn/info/1006/60407.htm',
+  'https://mp.weixin.qq.com/s/LTV3DFIU2N9Be2IM0QUkAg',
+  'https://mp.weixin.qq.com/s/_zv76Sgr0RudlA09voowrQ',
+  'https://mp.weixin.qq.com/s/faqg8dj4imonyiH7nMxnjg',
+  'https://mp.weixin.qq.com/s/826tWcsfeSdeK-K7EEHiBw',
+  'https://mp.weixin.qq.com/s/Dx9HLNj-CTgZKeYmZ05UNw',
+  'https://mp.weixin.qq.com/s/BMmNQh_ZtJjNPEVyEL2kwQ',
+  'https://mp.weixin.qq.com/s/7rjxog0pYb_tIw-GDMmjlw',
+  'https://mp.weixin.qq.com/s/M8Y6F4uvJw6hF1fUFg_20w',
+];
+
+const LEVEL_STYLE = {
+  '国家级': { bg:'#fff7ed', bar:'#c2410c', text:'#9a3412' },
+  '省市级': { bg:'#eff6ff', bar:'#2563eb', text:'#1d4ed8' },
+  '校级':   { bg:'#f0fdf4', bar:'#16a34a', text:'#166534' },
+  '院级':   { bg:'#faf5ff', bar:'#9333ea', text:'#7e22ce' },
+};
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+const $  = id => document.getElementById(id);
+const show = id => $(id).classList.remove('hidden');
+const hide = id => $(id).classList.add('hidden');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function getUrls() {
+  return $('urlInput').value.split('\n')
+    .map(s => s.trim())
+    .filter(s => /^https?:\/\//.test(s));
+}
+
+function updateCounter() {
+  const n = getUrls().length;
+  $('urlCount').textContent = n ? `共 ${n} 条链接` : '请输入链接';
+}
+
+$('urlInput').addEventListener('input', updateCounter);
+
+function loadDemo() {
+  $('urlInput').value = DEMO.join('\n');
+  updateCounter();
+}
+
+function clearAll() {
+  if (processing) return;
+  $('urlInput').value = '';
+  results = [];
+  $('tbody').innerHTML = '';
+  $('statsRow').innerHTML = '';
+  $('terminal').innerHTML = '';
+  hide('logPanel'); hide('resultsPanel'); hide('progSection');
+  $('exportBtn').disabled = true;
+  updateCounter();
+}
+
+function tlog(msg, type='muted') {
+  const el = $('terminal');
+  const d = document.createElement('div');
+  const t = new Date().toLocaleTimeString('zh-CN', {hour12:false});
+  d.className = `tl-${type}`;
+  d.textContent = `${t}  ${msg}`;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setProgress(cur, tot, label) {
+  const pct = tot > 0 ? (cur / tot * 100) : 0;
+  $('progFill').style.width = pct + '%';
+  $('progLabel').textContent = label || `${cur} / ${tot}`;
+}
+
+// ═══════════════════════════════════════════════
+// RENDER ROW
+// ═══════════════════════════════════════════════
+function renderRow(i, item) {
+  let tr = $(`row-${i}`);
+  if (!tr) {
+    tr = document.createElement('tr');
+    tr.id = `row-${i}`;
+    $('tbody').appendChild(tr);
+  }
+
+  const lvBadge = item.media_level
+    ? `<span class="lv lv-${item.media_level}">${item.media_level}</span>`
+    : '<span style="color:#94a3b8">—</span>';
+
+  const statusMap = {
+    waiting:  `<span class="row-status"><span class="dot d-wait"></span>等待</span>`,
+    working:  `<span class="row-status"><span class="dot d-work"></span>分析中</span>`,
+    done:     `<span class="row-status"><span class="dot d-done"></span>完成</span>`,
+    error:    `<span class="row-status"><span class="dot d-error"></span>失败</span>`,
+  };
+
+  const thumbUrl = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(item.url)}?w=800&h=500`;
+
+  const shotHtml = item.status === 'done'
+    ? `<img class="thumb" src="${thumbUrl}" loading="lazy"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+       <div class="thumb-ph" style="display:none">暂无<br>预览</div>`
+    : `<div class="thumb-ph">${item.status === 'working' ? '加载中' : item.status === 'waiting' ? '等待' : '—'}</div>`;
+
+  const shortUrl = item.url.length > 50 ? item.url.slice(0,50)+'…' : item.url;
+
+  const isDone = item.status === 'done';
+  const titleDisplay = item.title
+    ? item.title
+    : (item.status === 'working' ? '<em style="color:#94a3b8">识别中…</em>' : '');
+  const retryBtn = isDone
+    ? `<button class="retry-btn" id="retry-${i}" onclick="retryTitle(${i})" title="重新抓取标题">↺ 抓标题</button>`
+    : '';
+
+  tr.innerHTML = `
+    <td class="td-num">${i+1}</td>
+    <td>${lvBadge}</td>
+    <td class="td-media">${item.media_name || (item.status==='working' ? '<em style="color:#94a3b8">识别中…</em>' : '—')}</td>
+    <td class="td-title" style="max-width:340px">
+      <div style="display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap">
+        <span
+          class="editable ${isDone && !item.title ? 'empty' : ''}"
+          contenteditable="${isDone}"
+          data-idx="${i}"
+          data-placeholder="点击输入标题…"
+          onfocus="if(!this.textContent.trim())this.textContent=''"
+          onblur="saveTitle(${i},this)"
+          title="${isDone?'点击编辑标题':''}"
+        >${titleDisplay || (isDone ? '' : '')}</span>
+        ${isDone && !item.title ? `<span style="color:#94a3b8;font-size:11px;padding-top:3px">← 点击输入</span>` : ''}
+        ${retryBtn}
+      </div>
+      <a href="${item.url}" target="_blank" rel="noopener"
+         style="font-size:10.5px;color:var(--ink4);margin-top:3px;display:block;text-decoration:none"
+         onmouseover="this.style.color='var(--blue)'" onmouseout="this.style.color='var(--ink4)'">
+        🔗 查看原文
+      </a>
+    </td>
+    <td><span class="td-url-text" title="${item.url}">${shortUrl}</span></td>
+    <td class="td-shot">${shotHtml}</td>
+    <td>${statusMap[item.status] || '—'}</td>
+  `;
+}
+
+// ─── 行内编辑 ────────────────────────────────
+function saveTitle(i, el) {
+  const val = el.textContent.replace(/\s+/g,' ').trim();
+  results[i].title = val;
+  el.classList.toggle('empty', !val);
+  // hide the "← 点击输入" hint if now filled
+  const hint = el.parentElement.querySelector('span[style*="94a3b8"]');
+  if (hint && val) hint.remove();
+}
+
+async function retryTitle(i) {
+  const btn = document.getElementById(`retry-${i}`);
+  if (btn) { btn.disabled = true; btn.textContent = '…'; }
+  tlog(`[重试标题 #${i+1}] ${results[i].url}`, 'info');
+  show('logPanel');
+  const fetched = await fetchPageTitle(results[i].url);
+  if (fetched) {
+    results[i].title = fetched;
+    tlog(`  ✓ 标题: ${fetched}`, 'success');
+    renderRow(i, results[i]);   // re-render row with new title
+  } else {
+    tlog('  ⚠ 仍无法抓取，请手动点击标题格输入', 'warn');
+    if (btn) { btn.disabled = false; btn.textContent = '↺ 抓标题'; }
+  }
+}
+
+function updateStats() {
+  const done = results.filter(r => r.status === 'done');
+  const cnt = l => done.filter(r => r.media_level === l).length;
+  $('statsRow').innerHTML = `
+    <div class="s-chip s-total">📋 合计 ${done.length} 条</div>
+    <div class="s-chip s-national">● 国家级 ${cnt('国家级')} 次</div>
+    <div class="s-chip s-prov">● 省市级 ${cnt('省市级')} 次</div>
+    <div class="s-chip s-school">● 校级 ${cnt('校级')} 次</div>
+    <div class="s-chip s-college">● 院级 ${cnt('院级')} 次</div>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// CLAUDE API  —  三级降级策略
+// ═══════════════════════════════════════════════
+
+// 级别一：带 web_search 的完整提示词
+const SYS_SEARCH = `你是专业的中文媒体报道分析助手。给定一个新闻页面URL，请使用web_search搜索并访问该URL，提取以下信息：
+
+1. media_name（媒体名称）：该报道所在媒体平台的名称（如"今日头条"、"中国青年报"、"湖北日报"、"华大青年"、"华师文院"等）
+2. media_level（媒体级别）：严格按以下规则判断，只能填以下四个值之一：
+   - 国家级：中央级媒体，如人民日报、新华社、央视CCTV、中国青年报、光明日报、今日头条（国家级内容平台）等
+   - 省市级：省级党报（如湖北日报、贵州日报）、省级团委账号（如贵州团省委学校部）、市级/县级官方账号（如共青团安顺市委、共青团紫云县委）等
+   - 校级：高校官方媒体账号（如华大青年=华中师范大学官方青年号、各高校官方公众号等）
+   - 院级：学院/二级部门账号（如华师文院=华师文学院、西北工业大学电子信息学院等）
+3. title（报道标题）：文章实际标题
+
+必须仅输出如下JSON，不含任何其他文字或标记：
+{"media_name":"xxx","media_level":"xxx","title":"xxx"}`;
+
+// 级别二：无 web_search，仅靠 URL 特征推理
+const SYS_NOSEARCH = `你是专业的中文媒体报道分析助手。根据URL的域名和路径特征，推断以下信息：
+
+1. media_name（媒体名称）
+2. media_level（只能是：国家级 / 省市级 / 校级 / 院级）
+3. title（若能从URL路径推断则填写，否则填空字符串）
+
+常见域名规则：
+- toutiao.com           → 今日头条       → 国家级
+- cyol.com               → 中国青年报     → 国家级
+- youth.cn               → 中国青年网     → 国家级
+- people.cn             → 人民日报       → 国家级
+- xinhuanet.com         → 新华社         → 国家级
+- hubeidaily.net        → 湖北日报       → 省市级
+- youth.ccnu.edu.cn     → 华大青年       → 校级
+- ccnu.edu.cn（其他子域）→ 华中师范大学   → 校级
+- chinese.ccnu.edu.cn   → 华中师范大学文学院 → 院级
+- mp.weixin.qq.com      → 微信公众号（根据URL中的内容词推断账号所属级别）
+- edu.cn 子域（学院级别，如 cs.xxx.edu.cn / art.xxx.edu.cn）→ 院级
+
+必须仅输出JSON，不含任何其他文字：
+{"media_name":"xxx","media_level":"xxx","title":"xxx"}`;
+
+// ─── JSON 解析 ────────────────────────────────
+function parseResult(text) {
+  try { return JSON.parse(text.trim()); } catch {}
+  const cleaned = text.replace(/```json\s*|```\s*/g, '').trim();
+  try { return JSON.parse(cleaned); } catch {}
+  const m = text.match(/\{[\s\S]*?"media_name"[\s\S]*?\}/);
+  if (m) try { return JSON.parse(m[0]); } catch {}
+  const mn = text.match(/"media_name"\s*:\s*"([^"]+)"/);
+  const ml = text.match(/"media_level"\s*:\s*"([^"]+)"/);
+  const ti = text.match(/"title"\s*:\s*"([^"]+)"/);
+  if (mn || ml || ti) return {
+    media_name:  mn ? mn[1] : '',
+    media_level: ml ? ml[1] : '',
+    title:       ti ? ti[1] : ''
+  };
+  throw new Error('无法解析 API 响应');
+}
+
+// ─── API 调用（带超时控制）────────────────────
+async function callAPI(url, useSearch, timeoutMs = 25000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const body = {
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: useSearch ? SYS_SEARCH : SYS_NOSEARCH,
+      messages: [{ role: 'user', content: `请分析此新闻链接：\n${url}` }]
+    };
+    if (useSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search' }];
+
+    const headers = { 'Content-Type': 'application/json' };
+    const key = getApiKey();
+    if (key) {
+      headers['x-api-key'] = key;
+      headers['anthropic-version'] = '2023-06-01';
+      headers['anthropic-dangerous-direct-browser-access'] = 'true';
+    }
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    return parseResult(text);
+
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ─── 三级 URL 规则兜底 ────────────────────────
+function classifyByPattern(url) {
+  const u = url.toLowerCase();
+  // 国家级
+  if (/toutiao\.com/.test(u))                      return { media_level:'国家级', media_name:'今日头条',   title:'' };
+  if (/cyol\.com/.test(u))                           return { media_level:'国家级', media_name:'中国青年报',   title:'' };
+  if (/youth\.cn/.test(u))                           return { media_level:'国家级', media_name:'中国青年网',   title:'' };
+  if (/people\.(cn|com\.cn)/.test(u))              return { media_level:'国家级', media_name:'人民日报',   title:'' };
+  if (/xinhuanet\.com|xinhua\.net/.test(u))        return { media_level:'国家级', media_name:'新华社',     title:'' };
+  if (/cctv\.com/.test(u))                         return { media_level:'国家级', media_name:'央视CCTV',   title:'' };
+  if (/gmw\.cn/.test(u))                           return { media_level:'国家级', media_name:'光明日报',   title:'' };
+  // 省市级
+  if (/hubeidaily\.net/.test(u))                   return { media_level:'省市级', media_name:'湖北日报',   title:'' };
+  if (/gzrbs\.com|gzrb\.com\.cn/.test(u))         return { media_level:'省市级', media_name:'贵州日报',   title:'' };
+  // 校级
+  if (/youth\.ccnu\.edu\.cn/.test(u))              return { media_level:'校级',   media_name:'华大青年',              title:'' };
+  if (/ccnu\.edu\.cn/.test(u) && !/chinese\.ccnu|wxy\.ccnu/.test(u))
+                                                   return { media_level:'校级',   media_name:'华中师范大学',           title:'' };
+  // 院级（子域名含学院关键词）
+  if (/chinese\.ccnu\.edu\.cn/.test(u))            return { media_level:'院级',   media_name:'华中师范大学文学院',     title:'' };
+  if (/wxy\.ccnu\.edu\.cn/.test(u))                return { media_level:'院级',   media_name:'华中师范大学文学院',     title:'' };
+  if (/cs\.ccnu|math\.ccnu|phy\.ccnu|chem\.ccnu/.test(u))
+                                                   return { media_level:'院级',   media_name:'华中师范大学各学院',     title:'' };
+  // 通用 edu.cn 二级学院子域判断
+  if (/^https?:\/\/[a-z]+\.[a-z]+\.edu\.cn/.test(u)) return { media_level:'院级', media_name:'高校学院官网', title:'' };
+  if (/\.edu\.cn/.test(u))                         return { media_level:'校级',   media_name:'高校官网',              title:'' };
+  return null;
+}
+
+// ─── 从 HTML 提取标题 ────────────────────────
+function extractTitleFromHtml(html) {
+  // 1. <title> 标签
+  const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  if (tm) {
+    let t = tm[1]
+      .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+      .replace(/&quot;/g,'"').replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(+n))
+      .replace(/\s+/g,' ').trim();
+    // 去掉 "- 华中师范大学文学院" / "_ 某学院官网" 之类后缀
+    t = t.replace(/\s*[-–—_|｜·]\s*.{1,30}?(大学|学院|学校|官网|网站|首页|门户|新闻网)\S*\s*$/, '').trim();
+    if (t.length >= 2) return t;
+  }
+  // 2. 第一个 <h1>
+  const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  if (h1) {
+    const t = h1[1].replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+    if (t.length >= 2) return t;
+  }
+  // 3. og:title meta
+  const og = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+           || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+  if (og) return og[1].trim();
+  return '';
+}
+
+// ─── CORS 代理轮询，多服务兜底 ───────────────
+async function fetchPageTitle(url) {
+  // 代理列表：不同代理返回格式不同，用 fetcher 统一处理
+  const proxies = [
+    {
+      name: 'allorigins',
+      fetch: async (u, sig) => {
+        const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, { signal: sig });
+        if (!r.ok) throw new Error('allorigins ' + r.status);
+        const j = await r.json();
+        return j.contents || '';
+      }
+    },
+    {
+      name: 'corsproxy.io',
+      fetch: async (u, sig) => {
+        const r = await fetch(`https://corsproxy.io/?${encodeURIComponent(u)}`, { signal: sig });
+        if (!r.ok) throw new Error('corsproxy ' + r.status);
+        return r.text();
+      }
+    },
+    {
+      name: 'codetabs',
+      fetch: async (u, sig) => {
+        const r = await fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, { signal: sig });
+        if (!r.ok) throw new Error('codetabs ' + r.status);
+        return r.text();
+      }
+    },
+    {
+      name: 'htmlpreview',
+      fetch: async (u, sig) => {
+        const r = await fetch(`https://htmlpreview.github.io/proxy?url=${encodeURIComponent(u)}`, { signal: sig });
+        if (!r.ok) throw new Error('htmlpreview ' + r.status);
+        return r.text();
+      }
+    },
+    {
+      name: 'direct',
+      fetch: async (u, sig) => {
+        const r = await fetch(u, { signal: sig, mode: 'cors' });
+        if (!r.ok) throw new Error('direct ' + r.status);
+        return r.text();
+      }
+    },
+  ];
+
+  for (const proxy of proxies) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 10000);
+    try {
+      tlog(`    [标题] 尝试 ${proxy.name}…`, 'muted');
+      const html = await proxy.fetch(url, ctrl.signal);
+      if (!html) { tlog(`    [标题] ${proxy.name} 返回空内容`, 'warn'); continue; }
+      const title = extractTitleFromHtml(html);
+      if (title) { clearTimeout(timer); tlog(`    [标题] ✓ ${proxy.name} 成功`, 'success'); return title; }
+      tlog(`    [标题] ${proxy.name} 未找到标题`, 'warn');
+    } catch (e) {
+      tlog(`    [标题] ${proxy.name} 失败: ${e.message}`, 'warn');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return '';
+}
+
+// ─── 主入口：三级降级 + 代理补标题 ───────────
+async function analyzeWithRetry(url) {
+  let result = null;
+
+  // 第一级：带 web_search，25s 超时
+  try {
+    tlog('  → 尝试[1/3] web_search 模式…', 'muted');
+    result = await callAPI(url, true, 25000);
+  } catch (e1) {
+    tlog(`  ✗ [1/3] 失败: ${e1.name==='AbortError'?'超时(25s)':e1.message}`, 'warn');
+  }
+
+  // 第二级：不带 web_search，纯推理，15s 超时
+  if (!result) {
+    try {
+      tlog('  → 尝试[2/3] 纯推理模式…', 'muted');
+      result = await callAPI(url, false, 15000);
+    } catch (e2) {
+      tlog(`  ✗ [2/3] 失败: ${e2.name==='AbortError'?'超时(15s)':e2.message}`, 'warn');
+      if (e2.message.includes('429') || e2.message.includes('rate')) {
+        tlog('  速率限制，等待5s后继续…', 'warn');
+        await sleep(5000);
+        try { result = await callAPI(url, false, 15000); } catch {}
+      }
+    }
+  }
+
+  // 第三级：本地 URL 规则匹配
+  if (!result) {
+    tlog('  → 尝试[3/3] URL规则匹配…', 'muted');
+    const fb = classifyByPattern(url);
+    if (fb) { result = fb; tlog('  ✓ [3/3] 规则匹配成功', 'success'); }
+  }
+
+  if (!result) throw new Error('三级策略均失败，请检查网络或手动填写');
+
+  // 任意级别标题为空，用 CORS 代理补抓
+  if (!result.title) {
+    tlog('  → 标题为空，通过代理抓取页面标题…', 'muted');
+    const fetched = await fetchPageTitle(url);
+    if (fetched) {
+      result.title = fetched;
+      tlog(`  ✓ 标题: ${fetched}`, 'success');
+    } else {
+      tlog('  ⚠ 代理无法获取标题，请手动补充', 'warn');
+    }
+  }
+
+  return result;
+}
+
+// ═══════════════════════════════════════════════
+// MAIN PROCESS
+// ═══════════════════════════════════════════════
+async function processUrls() {
+  if (processing) return;
+  const urls = getUrls();
+  if (!urls.length) { alert('请至少输入一个 http:// 或 https:// 开头的链接'); return; }
+
+  processing = true;
+  results = [];
+  $('tbody').innerHTML = '';
+  $('terminal').innerHTML = '';
+  $('statsRow').innerHTML = '';
+  show('progSection'); show('logPanel'); show('resultsPanel');
+  $('processBtn').disabled = true;
+  $('processBtn').innerHTML = '<span class="spin"></span> 分析中…';
+  $('exportBtn').disabled = true;
+
+  tlog(`开始分析 ${urls.length} 条链接`, 'info');
+
+  // Init rows
+  urls.forEach((url, i) => {
+    results.push({ url, status:'waiting', media_name:'', media_level:'', title:'' });
+    renderRow(i, results[i]);
+  });
+
+  for (let i = 0; i < urls.length; i++) {
+    setProgress(i, urls.length, `正在处理第 ${i+1} / ${urls.length} 条…`);
+    results[i].status = 'working';
+    renderRow(i, results[i]);
+
+    const preview = urls[i].length > 70 ? urls[i].slice(0,70)+'…' : urls[i];
+    tlog(`[${i+1}/${urls.length}] ${preview}`, 'muted');
+
+    try {
+      const info = await analyzeWithRetry(urls[i]);
+      results[i] = { ...results[i], ...info, status:'done' };
+      tlog(`  ✓  ${info.media_level}  ·  ${info.media_name}  ·  ${info.title}`, 'success');
+    } catch (e) {
+      results[i].status = 'error';
+      results[i].error = e.message;
+      tlog(`  ✗  失败: ${e.message}`, 'error');
+    }
+
+    renderRow(i, results[i]);
+    updateStats();
+    if (i < urls.length - 1) await sleep(1200);
+  }
+
+  setProgress(urls.length, urls.length, `✓ 分析完成，共 ${urls.length} 条`);
+  tlog(`全部分析完成 ✨`, 'success');
+
+  processing = false;
+  $('processBtn').disabled = false;
+  $('processBtn').innerHTML = '🔍 开始分析';
+  $('exportBtn').disabled = results.some(r => r.status === 'done') ? false : true;
+}
+
+// ═══════════════════════════════════════════════
+// CANVAS INFO CARD  (fallback screenshot)
+// ═══════════════════════════════════════════════
+
+// Polyfill for older browsers
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    this.beginPath();
+    this.moveTo(x+r, y);
+    this.lineTo(x+w-r, y);
+    this.arcTo(x+w, y, x+w, y+r, r);
+    this.lineTo(x+w, y+h-r);
+    this.arcTo(x+w, y+h, x+w-r, y+h, r);
+    this.lineTo(x+r, y+h);
+    this.arcTo(x, y+h, x, y+h-r, r);
+    this.lineTo(x, y+r);
+    this.arcTo(x, y, x+r, y, r);
+    this.closePath();
+  };
+}
+
+function wrapText(ctx, text, x, y, maxW, lineH, maxLines) {
+  if (!text) return y;
+  let line = '';
+  let linesDrawn = 0;
+  for (let i = 0; i < text.length; i++) {
+    const test = line + text[i];
+    if (ctx.measureText(test).width > maxW && line.length > 0) {
+      if (linesDrawn >= maxLines - 1) {
+        ctx.fillText(line + '…', x, y);
+        return y + lineH;
+      }
+      ctx.fillText(line, x, y);
+      line = text[i];
+      y += lineH;
+      linesDrawn++;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, y);
+  return y + lineH;
+}
+
+function createInfoCard(item, idx) {
+  return new Promise(resolve => {
+    const W = 960, H = 580;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+
+    const st = LEVEL_STYLE[item.media_level] || { bg:'#f8f7f4', bar:'#64748b', text:'#334155' };
+
+    // Background
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, W, H);
+
+    // Top accent bar
+    c.fillStyle = st.bar;
+    c.fillRect(0, 0, W, 12);
+
+    // Subtle bg tint
+    c.fillStyle = st.bg;
+    c.fillRect(0, 12, W, 130);
+
+    // Outer border
+    c.strokeStyle = '#e4e2dc';
+    c.lineWidth = 1;
+    c.strokeRect(0.5, 0.5, W-1, H-1);
+
+    // Index #
+    c.fillStyle = '#94a3b8';
+    c.font = '500 13px "Plus Jakarta Sans", Arial';
+    c.fillText(`#${idx+1}`, 30, 52);
+
+    // Level badge
+    if (item.media_level) {
+      c.fillStyle = st.bar;
+      c.roundRect(62, 34, 94, 28, 14);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.font = 'bold 13px Arial';
+      c.textAlign = 'center';
+      c.fillText(item.media_level, 109, 53);
+      c.textAlign = 'left';
+    }
+
+    // Media name
+    c.fillStyle = '#0f172a';
+    c.font = 'bold 26px Arial';
+    c.fillText(item.media_name || '媒体名称未知', 30, 110);
+
+    // Divider
+    c.strokeStyle = '#e4e2dc';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(30, 130); c.lineTo(W-30, 130);
+    c.stroke();
+
+    // Title label
+    c.fillStyle = '#94a3b8';
+    c.font = '11px Arial';
+    c.fillText('报道标题', 30, 165);
+
+    // Title content
+    c.fillStyle = '#1e293b';
+    c.font = '500 18px Arial';
+    wrapText(c, item.title || '标题未知', 30, 190, W-60, 28, 4);
+
+    // URL box
+    const boxY = H - 120;
+    c.fillStyle = '#f8f7f4';
+    c.roundRect(30, boxY, W-60, 60, 8);
+    c.fill();
+    c.strokeStyle = '#e4e2dc';
+    c.roundRect(30, boxY, W-60, 60, 8);
+    c.stroke();
+
+    c.fillStyle = '#64748b';
+    c.font = '11px "Courier New", monospace';
+    const urlShow = item.url.length > 120 ? item.url.slice(0,120)+'…' : item.url;
+    c.fillText(urlShow, 46, boxY + 22);
+
+    // Date
+    c.fillStyle = '#cbd5e0';
+    c.font = '11px Arial';
+    c.textAlign = 'right';
+    c.fillText(`媒体报道分析工具  ·  ${new Date().toLocaleDateString('zh-CN')}`, W-30, H-18);
+
+    cv.toBlob(resolve, 'image/png');
+  });
+}
+
+async function getShot(item, idx) {
+  // Try mshots (may work for some sites)
+  try {
+    const url = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(item.url)}?w=960&h=580`;
+    const r = await fetch(url, { mode:'cors' });
+    if (r.ok) {
+      const b = await r.blob();
+      if (b.size > 10000) return b;   // valid screenshot
+    }
+  } catch {}
+  // Fallback: canvas info card
+  return createInfoCard(item, idx);
+}
+
+// ═══════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════
+async function exportData() {
+  const done = results.filter(r => r.status === 'done');
+  if (!done.length) { alert('暂无可导出的已完成数据'); return; }
+
+  const btn = $('exportBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> 生成中…';
+  show('logPanel');
+  tlog('──────────────────────────────', 'muted');
+  tlog('开始生成导出文件', 'info');
+
+  try {
+    const zip = new JSZip();
+    const ssDir = zip.folder('截图');
+
+    // Excel rows
+    const rows = [['序号','媒体级别','媒体名称','报道标题','链接','截图文件名']];
+
+    for (let i = 0; i < done.length; i++) {
+      const item = done[i];
+      const safe = (item.media_name || 'unknown').replace(/[\\/:*?"<>|\s]/g, '_');
+      const fname = `${String(i+1).padStart(3,'0')}_${safe}.png`;
+
+      rows.push([i+1, item.media_level||'', item.media_name||'', item.title||'', item.url, fname]);
+
+      tlog(`[${i+1}/${done.length}] 截图: ${item.media_name||'…'}`, 'info');
+      const origIdx = results.indexOf(item);
+      const blob = await getShot(item, origIdx);
+      if (blob) ssDir.file(fname, blob);
+    }
+
+    // Create Excel
+    tlog('生成 Excel 工作表…', 'info');
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{wch:5},{wch:10},{wch:20},{wch:55},{wch:70},{wch:42}];
+    XLSX.utils.book_append_sheet(wb, ws, '媒体报道汇总');
+    zip.file('媒体报道汇总.xlsx', XLSX.write(wb, {bookType:'xlsx', type:'array'}));
+
+    // Pack zip
+    tlog('压缩打包…', 'info');
+    const blob = await zip.generateAsync({ type:'blob', compression:'DEFLATE', compressionOptions:{level:6} });
+
+    // Download
+    const yyyymmdd = new Date().toLocaleDateString('zh-CN').replace(/\//g,'');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `媒体报道分析_${yyyymmdd}.zip`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+
+    tlog(`✅ 导出完成！${done.length} 条数据 + ${done.length} 张截图`, 'success');
+
+  } catch (e) {
+    tlog(`❌ 导出失败: ${e.message}`, 'error');
+    console.error(e);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '📦 导出 Excel + 截图包';
+}
+</script>
+</body>
+</html>
